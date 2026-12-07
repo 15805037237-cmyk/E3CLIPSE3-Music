@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "cn.blockforge.generated.fabricfabricmp4mcfab.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": ["MusicManagerMixin", "AudioReloadMixin", "LocalStreamMixin", "LocalChannelMixin", "AudioChannelAccessor", "OptionalSoundPhysicsMixin", "BossHealthAccessor", "SoundManagerAccessor", "SoundEngineAccessor"],
+  "injectors": { "defaultRequire": 1 }
+}

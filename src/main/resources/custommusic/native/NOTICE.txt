@@ -1,0 +1,24 @@
+随包转码工具 / Bundled media tools
+
+FFmpeg 8.1.1, copyright (c) 2000–2026 the FFmpeg developers and contributors.
+Homepage: https://ffmpeg.org/
+These separate command-line programs, ffmpeg and ffprobe, are distributed
+under the GNU Lesser General Public License (LGPL), version 2.1 or later.
+The license is in source/COPYING.LGPLv2.1. They are run as separate processes;
+the Minecraft mod is not linked with the FFmpeg libraries. You may replace
+these tools with a compatible FFmpeg build, or modify and rebuild them.
+
+The corresponding source code and build script are included next to this file:
+  source/ffmpeg-8.1.1.tar.xz
+  source/zlib-1.3.2.tar.gz
+  source/build-media-tools.sh
+To rebuild on Linux x86-64, extract those files into a folder and run
+  bash build-media-tools.sh
+The resulting programs, compressed individually, are written to native/.
+To use your rebuilt version, decompress the appropriate pair into
+config/custom-music/bin (on Unix make them executable). The mod checks this
+folder first, before its bundled tools.
+
+zlib 1.3.2, copyright (C) 1995–2026 Jean-loup Gailly and Mark Adler.
+Homepage: https://zlib.net/
+See the zlib distribution's LICENSE for the zlib license terms.

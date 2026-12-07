@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "fabric_fabric_mp4_mc_fab",
+  "version": "${version}",
+  "name": "E3CLIPSE3 Music",
+  "contact": {"sources": "https://github.com/15805037237-cmyk/E3CLIPSE3-Music"},
+  "description": "拖入本地音视频，为 Minecraft 安排背景音乐，或在服务器分享唱片。",
+  "environment": "*",
+  "mixins": [{"config": "custommusic.mixins.json", "environment": "client"}],
+  "entrypoints": {
+    "main": ["cn.blockforge.generated.fabricfabricmp4mcfab.ServerMusic"],
+    "client": [
+      "cn.blockforge.generated.fabricfabricmp4mcfab.GeneratedMod"
+    ],
+    "modmenu": [
+      "cn.blockforge.generated.fabricfabricmp4mcfab.ModMenuIntegration"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.4",
+    "minecraft": "~26.1.2",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
