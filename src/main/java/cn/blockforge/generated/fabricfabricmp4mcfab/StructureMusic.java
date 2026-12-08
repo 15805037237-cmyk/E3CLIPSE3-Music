@@ -35,7 +35,7 @@ final class StructureMusic {
     private record FileConfig(List<Rule> rules) {}
     record Rule(String id, String structure, String dimension, String period, int priority, List<String> tracks,
                 String enterSound, String exitSound, Float soundVolume, Float soundPitch, Integer cooldownSeconds,
-                Boolean physicalReverb) {
+                Boolean physicalReverb, Boolean shuffle) {
         String key() { return PREFIX + id; }
         boolean matches(Identifier currentDimension, MusicScenes.Period currentPeriod, Set<Identifier> structures) {
             return (dimension == null || Identifier.parse(dimension).equals(currentDimension))
@@ -124,6 +124,10 @@ final class StructureMusic {
         return rule == null || rule.tracks() == null ? List.of() : rule.tracks();
     }
     static boolean isRule(String key) { return key != null && key.startsWith(PREFIX); }
+    static boolean shuffled(String key) {
+        Rule rule = byKey.get(key);
+        return rule != null && Boolean.TRUE.equals(rule.shuffle());
+    }
     static boolean reverb(String key, boolean fallback) {
         Rule rule = key == null ? null : byKey.get(key);
         return rule != null && rule.physicalReverb() != null ? rule.physicalReverb() : fallback;

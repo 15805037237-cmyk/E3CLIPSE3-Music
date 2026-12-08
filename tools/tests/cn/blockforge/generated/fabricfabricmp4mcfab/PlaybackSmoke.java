@@ -86,6 +86,11 @@ class PlaybackSmoke {
         call(lib, library, "load", new Class<?>[0]);
         var bindings = bindings(lib, library);
         check(bindings.isEmpty(), "Invalid boss binding survived loading");
+        var sceneArgs = new Class<?>[]{lib, String.class};
+        String dayKey = "dimension/DAY/example:deep/forest";
+        check(!(boolean) call(scenes, null, "shuffled", sceneArgs, library, dayKey), "Old scenes must remain ordered");
+        check(save(lib, library, () -> toggleShuffle(scenes, sceneArgs, library, dayKey)), "Could not save scene shuffle");
+        checkShuffle();
         var playlistArgs = new Class<?>[]{lib, String.class};
         var guardianList = editPlaylist(scenes, playlistArgs, library, guardian);
         var knightList = editPlaylist(scenes, playlistArgs, library, knight);
@@ -96,19 +101,27 @@ class PlaybackSmoke {
         }), "Could not save a new binding and separate boss playlists");
         var reopened = make(lib, new Class<?>[0]);
         call(lib, reopened, "load", new Class<?>[0]);
+        check((boolean) call(scenes, null, "shuffled", sceneArgs, reopened, dayKey), "Day shuffle did not persist");
+        for (String other : List.of("legacy/DAY", "dimension/NIGHT/example:deep/forest", guardian))
+            check(!(boolean) call(scenes, null, "shuffled", sceneArgs, reopened, other), "Shuffle leaked into " + other);
         for (String rule : List.of("legacy/DAY", "dimension/DAY/example:deep/forest", dragon, custom, knight))
             check(call(scenes, null, "playlist", playlistArgs, reopened, rule).equals(List.of(id)), "Could not reload " + rule);
         check(call(scenes, null, "playlist", playlistArgs, reopened, guardian).equals(List.of(otherId)), "Different boss types must keep independent playlists");
         check(bindings(lib, reopened).equals(java.util.Map.of(custom, guardian)), "New manual binding did not survive reloading");
         check(call(bosses, null, "rulesForBar", resolve, literal, null, bindings(lib, reopened), types).equals(List.of(guardian, custom)), "Saved binding does not resolve the bar");
         var reopenedBindings = bindings(lib, reopened);
-        check(save(lib, reopened, () -> reopenedBindings.remove(custom)), "Could not remove a boss binding");
+        check(save(lib, reopened, () -> {
+            reopenedBindings.remove(custom);
+            toggleShuffle(scenes, sceneArgs, reopened, dayKey);
+        }), "Could not remove a boss binding and turn off shuffle");
         var afterRemoval = make(lib, new Class<?>[0]);
         call(lib, afterRemoval, "load", new Class<?>[0]);
         check(bindings(lib, afterRemoval).isEmpty(), "Removed binding returned after reloading");
+        check(!(boolean) call(scenes, null, "shuffled", sceneArgs, afterRemoval, dayKey), "Shuffle did not stay off after reload");
         check(call(scenes, null, "playlist", playlistArgs, afterRemoval, guardian).equals(List.of(otherId)), "Unbinding must not delete a boss playlist");
+        checkTyping();
         if (rulesOnly) {
-            System.out.println("自动验证通过：首领 ID、手动绑定与歌单重读、Ctrl 和 Shift 混合选曲。");
+            System.out.println("自动验证通过：首领 ID、手动绑定与歌单重读、Ctrl 和 Shift 混合选曲、场景随机、普通与增强歌词逐字时间。");
             return;
         }
         var playerType = type("MusicPlayer");
@@ -141,11 +154,12 @@ class PlaybackSmoke {
 
         Files.writeString(file.getParent().getParent().resolve("structures.json"), """
                 {"rules":[{"id":"vault","structure":"example:vault","period":"NIGHT","priority":20,
-                "tracks":["%s"],"physicalReverb":true,"enterSound":"minecraft:block.note_block.chime"}]}
+                "tracks":["%s"],"shuffle":true,"physicalReverb":true,"enterSound":"minecraft:block.note_block.chime"}]}
                 """.formatted(id));
         var structures = type("StructureMusic");
         check((boolean) call(structures, null, "reload", new Class<?>[0]), "Structure rules failed to load");
         check(call(structures, null, "playlist", new Class<?>[]{String.class}, "structure/vault").equals(List.of(id)), "Structure playlist resolution");
+        check((boolean) call(scenes, null, "shuffled", sceneArgs, reopened, "structure/vault"), "Structure shuffle override missing");
         check((boolean) call(structures, null, "reverb", new Class<?>[]{String.class, boolean.class}, "structure/vault", false), "Rule reverb override");
         var rules = (List<?>) field(structures, "rules").get(null);
         var entry = rules.getFirst();
@@ -155,7 +169,12 @@ class PlaybackSmoke {
         check(!(boolean) call(entry.getClass(), entry, "matches", matchArgs, dim, periods[1], present), "Wrong structure period matched");
         var inside = make(context, argsForContext, dim, periods[2], List.of("boss"), List.of("structure/vault"));
         check(call(context, inside, "candidates", new Class<?>[0]).equals(List.of("boss", "structure/vault", "dimension/NIGHT/example:deep/forest", "dimension/ANY/example:deep/forest")), "Structure priority");
-        System.out.println("自动验证通过：首领 ID 与绑定、Ctrl 和 Shift 混合选曲、采样跳播、重载位置与暂停、歌词时间轴、结构匹配与场景优先级及曲单重读。");
+        System.out.println("自动验证通过：场景随机开关与曲单重读、随机整轮不重复、普通与增强歌词逐字时间、首领绑定、多选、采样跳播、重载与暂停、结构规则。");
+    }
+
+    private static void toggleShuffle(Class<?> scenes, Class<?>[] args, Object library, String key) {
+        try { call(scenes, null, "toggleShuffle", args, library, key); }
+        catch (Exception e) { throw new IllegalStateException(e); }
     }
 
     private static boolean save(Class<?> lib, Object library, Runnable mutation) throws Exception {
@@ -171,6 +190,54 @@ class PlaybackSmoke {
     @SuppressWarnings("unchecked")
     private static List<String> editPlaylist(Class<?> scenes, Class<?>[] args, Object library, String rule) throws Exception {
         return (List<String>) call(scenes, null, "editPlaylist", args, library, rule);
+    }
+
+    private static void checkTyping() throws Exception {
+        var type = type("Lyrics");
+        var input = new Class<?>[]{String.class};
+        var basic = call(type, null, "parse", input, "[00:10.00]春天来了\n[00:12.00]下一句");
+        check(visible(type, basic, 10.01, 0).equals("春"), "Plain LRC should begin with one character");
+        check(visible(type, basic, 10.23, 0).equals("春天"), "Plain LRC did not reveal progressively");
+        check(visible(type, basic, 10.70, 0).equals("春天来了"), "Plain LRC did not finish before next line");
+        var enhanced = call(type, null, "parse", input,
+                "[offset:100]\n[00:10.00][00:20.00]<00:10.20>春<00:10.65>天<00:11.00>来了\n[00:22.00]");
+        check(visible(type, enhanced, 10.00, 0).isEmpty(), "Inline delay ignored");
+        check(visible(type, enhanced, 10.20, 0).equals("春"), "First timestamp not followed");
+        check(visible(type, enhanced, 10.35, 200).equals("春天"), "Inline timestamp and user offset not combined");
+        check(visible(type, enhanced, 20.64, 0).equals("春天"), "Repeated LRC cue lost relative markers");
+        check(visible(type, enhanced, 21.20, 0).equals("春天来了"), "Jump into lyric did not catch up");
+        check(visible(type, enhanced, 22.10, 0).isEmpty(), "Blank cue should clear typing");
+        var unicode = call(type, null, "parse", input, "[00:01.00]😀e\u0301好\n[00:03.00]");
+        check(visible(type, unicode, 1.16, 0).equals("😀e\u0301"), "Typing split a Unicode character");
+    }
+
+    private static String visible(Class<?> type, Object lyrics, double seconds, int shift) throws Exception {
+        var frame = call(type, lyrics, "frame", new Class<?>[]{double.class, int.class}, seconds, shift);
+        if (frame == null) return "";
+        var text = (String) call(frame.getClass(), frame, "text", new Class<?>[0]);
+        var end = (int) call(frame.getClass(), frame, "visibleEnd", new Class<?>[]{double.class}, 3.0);
+        return text.substring(0, end);
+    }
+
+    private static void checkShuffle() throws Exception {
+        var type = type("SceneShuffle");
+        var bag = make(type, new Class<?>[0]);
+        var choices = List.of("a", "b", "c", "d");
+        var random = new java.util.Random(24);
+        var next = new Class<?>[]{List.class, String.class, java.util.random.RandomGenerator.class};
+        String last = null;
+        var allFirsts = new java.util.HashSet<String>();
+        for (int round = 0; round < 24; round++) {
+            var heard = new java.util.HashSet<>();
+            for (int i = 0; i < choices.size(); i++) {
+                String chosen = (String) call(type, bag, "next", next, choices, null, random);
+                if (i == 0) allFirsts.add(chosen);
+                check(!chosen.equals(last) && heard.add(chosen), "Repeated before finishing the shuffle round");
+                call(type, bag, "played", new Class<?>[]{String.class}, chosen);
+                last = chosen;
+            }
+        }
+        check(allFirsts.size() == choices.size(), "First track is not shuffled");
     }
 
     private static void checkSelection() throws Exception {

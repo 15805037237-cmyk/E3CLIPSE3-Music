@@ -53,6 +53,7 @@ final class MusicLibrary {
         EnumMap<Scene, List<String>> playlists = emptyPlaylists();
         java.util.LinkedHashMap<String, List<String>> worldPlaylists = new java.util.LinkedHashMap<>();
         java.util.LinkedHashMap<String, String> bossEntityBindings = new java.util.LinkedHashMap<>();
+        Set<String> shuffledScenes = new java.util.LinkedHashSet<>();
     }
 
     Data data = new Data();
@@ -78,6 +79,8 @@ final class MusicLibrary {
             old.worldPlaylists.replaceAll((key, list) -> new ArrayList<>(list.stream().filter(ids::contains).distinct().toList()));
             if (old.bossEntityBindings == null) old.bossEntityBindings = new java.util.LinkedHashMap<>();
             old.bossEntityBindings.entrySet().removeIf(e -> !BossMusic.validBinding(e.getKey(), e.getValue()));
+            if (old.shuffledScenes == null) old.shuffledScenes = new java.util.LinkedHashSet<>();
+            old.shuffledScenes.removeIf(key -> !MusicScenes.validRule(key) && !MusicScenes.validLegacy(key));
             data = old;
         } catch (IOException | RuntimeException e) {
             storageError = "custommusic.storage_read";
@@ -118,6 +121,7 @@ final class MusicLibrary {
         for (Scene scene : Scene.values()) copy.playlists.get(scene).addAll(data.playlists.get(scene));
         data.worldPlaylists.forEach((key, tracks) -> copy.worldPlaylists.put(key, new ArrayList<>(tracks)));
         copy.bossEntityBindings.putAll(data.bossEntityBindings);
+        copy.shuffledScenes.addAll(data.shuffledScenes);
         return copy;
     }
 

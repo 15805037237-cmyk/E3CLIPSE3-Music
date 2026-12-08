@@ -11,7 +11,8 @@
       "soundVolume": 0.45,
       "soundPitch": 0.8,
       "cooldownSeconds": 20,
-      "physicalReverb": true
+      "physicalReverb": true,
+      "shuffle": true
     },
     {
       "id": "stronghold_cue",

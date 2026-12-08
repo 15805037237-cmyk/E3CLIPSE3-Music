@@ -21,6 +21,7 @@ final class MusicPlayer {
     private static final double FADE = 2.0;
     private final MusicLibrary library;
     private final Set<String> broken = new HashSet<>();
+    private final Map<String, SceneShuffle> sceneShuffles = new HashMap<>();
     private final Map<MusicLibrary.Track, Long> pendingDeletes = new HashMap<>();
     private long revision = -1;
     private long retry;
@@ -172,6 +173,11 @@ final class MusicPlayer {
             refreshPool();
         }
         boolean ruleChanged = !Objects.equals(rule, previousRule);
+        if (rule != null) {
+            if (!MusicScenes.shuffled(library, rule)) sceneShuffles.remove(rule);
+            else if (ruleChanged && current != null && !current.track.id().equals(remoteId) && indexOf(current.track, pool) >= 0)
+                sceneShuffles.computeIfAbsent(rule, key -> new SceneShuffle()).played(current.track.id());
+        }
         roomSample = PhysicsReverb.available() && StructureMusic.reverb(rule, DisplayConfig.current.soundPhysicsMusic)
                 && client.player != null && client.level != null ? client.player.getEyePosition().add(0, 0.05, 0) : null;
         if (ruleChanged || !library.data.replace || manualId != null && !available(library.track(manualId))) manualId = null;
@@ -209,13 +215,13 @@ final class MusicPlayer {
         } else if (shared && !available(requested) && step == 0) {
             // Explicitly selected server songs play once, independent of local shuffle and repeat.
         } else if (available(requested)) {
-            if (start(sounds, requested, now, FADE, !stay)) manualId = requested.id();
+            if (startLocal(sounds, requested, now, FADE, !stay)) manualId = requested.id();
         } else if (step != 0 && library.data.replace) {
             var choices = pool.isEmpty() ? library.data.tracks.stream().filter(this::available).toList() : pool;
             if (!choices.isEmpty()) {
                 var previous = current == null ? finished : current.track;
                 MusicLibrary.Track target = step < 0 ? previousTrack(previous, choices) : nextTrack(previous, false, choices);
-                if (start(sounds, target, now, FADE, !stay)) manualId = pool.isEmpty() ? target.id() : null;
+                if (startLocal(sounds, target, now, FADE, !stay)) manualId = pool.isEmpty() ? target.id() : null;
             }
         } else if (stay && paused) {
             // Keep the current voice and clock suspended until resume or a scene change.
@@ -229,13 +235,13 @@ final class MusicPlayer {
                 MusicLibrary.Track previous = finished != null && !ruleChanged && indexOf(finished, pool) >= 0 ? finished : null;
                 MusicLibrary.Track target = finished != null && finished.id().equals(manualId) && library.data.repeat
                         ? finished : nextTrack(previous, library.data.repeat, pool);
-                if (start(sounds, target, now, FADE, true) && !target.id().equals(manualId)) manualId = null;
+                if (startLocal(sounds, target, now, FADE, true) && !target.id().equals(manualId)) manualId = null;
             } else {
                 double remaining = current.track.seconds() - position(current, now);
                 double overlap = Math.min(FADE, current.track.seconds() / 3);
                 if (remaining <= overlap && current.age(now) > overlap && outgoing == null) {
                     MusicLibrary.Track target = nextTrack(current.track, library.data.repeat, pool);
-                    if (start(sounds, target, now, Math.min(overlap, target.seconds() / 3), false)
+                    if (startLocal(sounds, target, now, Math.min(overlap, target.seconds() / 3), false)
                             && !target.id().equals(manualId)) manualId = null;
                 }
             }
@@ -297,7 +303,8 @@ final class MusicPlayer {
     }
 
     private MusicLibrary.Track previousTrack(MusicLibrary.Track previous, List<MusicLibrary.Track> choices) {
-        if (rule == null && previousId != null) for (var t : choices) if (t.id().equals(previousId)) return t;
+        if ((rule == null || MusicScenes.shuffled(library, rule)) && previousId != null)
+            for (var t : choices) if (t.id().equals(previousId)) return t;
         int index = indexOf(previous, choices);
         return choices.get(index < 0 ? choices.size() - 1 : Math.floorMod(index - 1, choices.size()));
     }
@@ -310,7 +317,17 @@ final class MusicPlayer {
     private MusicLibrary.Track nextTrack(MusicLibrary.Track previous, boolean repeat, List<MusicLibrary.Track> choices) {
         if (repeat && previous != null) return previous;
         int index = indexOf(previous, choices);
-        if (rule != null || pool.isEmpty()) return choices.get((index + 1) % choices.size());
+        if (rule != null) {
+            if (!MusicScenes.shuffled(library, rule)) {
+                sceneShuffles.remove(rule);
+                return choices.get((index + 1) % choices.size());
+            }
+            var shuffle = sceneShuffles.computeIfAbsent(rule, key -> new SceneShuffle());
+            String id = shuffle.next(choices.stream().map(MusicLibrary.Track::id).toList(),
+                    index < 0 ? null : previous.id(), ThreadLocalRandom.current());
+            return choices.stream().filter(track -> track.id().equals(id)).findFirst().orElseThrow();
+        }
+        if (pool.isEmpty()) return choices.get((index + 1) % choices.size());
         if (choices.size() == 1) return choices.getFirst();
         int random = ThreadLocalRandom.current().nextInt(choices.size() - (index >= 0 ? 1 : 0));
         return choices.get(index >= 0 && random >= index ? random + 1 : random);
@@ -323,6 +340,14 @@ final class MusicPlayer {
         if (paused) handle.execute(Channel::pause);
         else if (voice.suspended) handle.execute(Channel::unpause);
         voice.suspended = paused;
+    }
+
+    private boolean startLocal(SoundManager sounds, MusicLibrary.Track track, long now, double fade, boolean retireOnFailure) {
+        if (!start(sounds, track, now, fade, retireOnFailure)) return false;
+        remoteId = null;
+        if (rule != null && MusicScenes.shuffled(library, rule) && indexOf(track, pool) >= 0)
+            sceneShuffles.computeIfAbsent(rule, key -> new SceneShuffle()).played(track.id());
+        return true;
     }
 
     private boolean start(SoundManager sounds, MusicLibrary.Track track, long now, double fade, boolean retireOnFailure) {

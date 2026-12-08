@@ -116,11 +116,13 @@ final class MusicScreen extends Screen {
         var track = chosen.size() == 1 ? chosen.getFirst() : null;
         if (scene != null) {
             int index = track == null ? -1 : assigned.indexOf(track.id());
-            group(msg("add_tracks"), 0, 5, controls, () -> openList(null, scene));
-            group(msg("remove_from"), 1, 5, controls, () -> edit(() -> assigned.removeIf(selected::contains))).active = !chosen.isEmpty();
-            group(msg("up"), 2, 5, controls, () -> swap(assigned, index, index - 1)).active = index > 0;
-            group(msg("down"), 3, 5, controls, () -> swap(assigned, index, index + 1)).active = index >= 0 && index + 1 < assigned.size();
-            addPlay(track, 4, 5, controls);
+            group(msg("add_tracks"), 0, 6, controls, () -> openList(null, scene));
+            group(msg("remove_from"), 1, 6, controls, () -> edit(() -> assigned.removeIf(selected::contains))).active = !chosen.isEmpty();
+            group(msg("up"), 2, 6, controls, () -> swap(assigned, index, index - 1)).active = index > 0;
+            group(msg("down"), 3, 6, controls, () -> swap(assigned, index, index + 1)).active = index >= 0 && index + 1 < assigned.size();
+            addPlay(track, 4, 6, controls);
+            group(state("scene_shuffle", MusicScenes.shuffled(LIB, scene)), 5, 6, controls,
+                    () -> edit(() -> MusicScenes.toggleShuffle(LIB, scene))).setTooltip(Tooltip.create(msg("scene_shuffle_tip")));
         } else if (adding != null) {
             var target = new HashSet<>(MusicScenes.playlist(LIB, adding));
             var additions = chosen.stream().map(MusicLibrary.Track::id).filter(id -> !target.contains(id)).toList();

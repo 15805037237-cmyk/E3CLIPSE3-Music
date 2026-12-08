@@ -79,6 +79,8 @@ final class DisplaySettingsScreen extends Screen {
                     draft.worldLyricColor = DisplayConfig.hex(rgb);
                     draft.worldLyricColorMode = "FIXED";
                 });
+                toggle("worldLyricMotion", draft.worldLyricMotion, 0, at + 84, () -> draft.worldLyricMotion = !draft.worldLyricMotion);
+                toggle("worldLyricTyping", draft.worldLyricTyping, 1, at + 84, () -> draft.worldLyricTyping = !draft.worldLyricTyping);
             }
             default -> throw new IllegalStateException();
         }

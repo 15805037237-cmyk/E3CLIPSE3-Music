@@ -83,6 +83,17 @@ final class MusicScenes {
     }
 
     static String legacy(MusicLibrary.Scene scene) { return LEGACY + scene.name(); }
+    static boolean validLegacy(String rule) {
+        for (var scene : MusicLibrary.Scene.values()) if (legacy(scene).equals(rule)) return true;
+        return false;
+    }
+    static boolean shuffled(MusicLibrary lib, String rule) {
+        if (rule == null) return lib.data.shuffle;
+        return StructureMusic.isRule(rule) ? StructureMusic.shuffled(rule) : lib.data.shuffledScenes.contains(rule);
+    }
+    static void toggleShuffle(MusicLibrary lib, String rule) {
+        if (!lib.data.shuffledScenes.remove(rule)) lib.data.shuffledScenes.add(rule);
+    }
     private static MusicLibrary.Scene asLegacy(String rule) {
         return rule != null && rule.startsWith(LEGACY) ? MusicLibrary.Scene.valueOf(rule.substring(LEGACY.length())) : null;
     }

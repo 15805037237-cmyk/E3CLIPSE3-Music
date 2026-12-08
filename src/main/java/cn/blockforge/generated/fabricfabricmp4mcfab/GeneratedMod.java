@@ -46,7 +46,7 @@ public final class GeneratedMod implements ClientModInitializer {
                         .bounds(anchor.x(width, buttonWidth, 0, config.buttonOffsetX), anchor.y(height, 20, 0, config.buttonOffsetY), buttonWidth, 20).build());
             }
         });
-        net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(WorldTrackTitle::submit);
+        HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("world_lyrics"), (graphics, delta) -> WorldTrackTitle.extract(graphics));
         HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, id("mini_player"), (graphics, delta) -> MusicHud.extract(graphics));
         var category = KeyMapping.Category.register(id("music"));
         var open = key(category, "open", GLFW.GLFW_KEY_F8);

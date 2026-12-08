@@ -26,6 +26,8 @@ final class DisplayConfig {
     boolean showHudCover = true;
     boolean showHudProgress = true;
     boolean showWorldLyrics = true;
+    boolean worldLyricMotion = true;
+    boolean worldLyricTyping = true;
     String worldLyricEffect = "SPARKLES";
     int worldLyricScale = 100;
     int worldLyricDistance = 32;
